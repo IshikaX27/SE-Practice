@@ -1,0 +1,722 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>FinSight — Playful Finance</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<style>
+  :root{
+    --accent:#0ea5e9; --accent-2:#2563eb; --muted:#64748b; --card-bg: rgba(255,255,255,0.96);
+    --dark:#07122a; --glass: rgba(255,255,255,0.94);
+  }
+  *{box-sizing:border-box}
+  html,body{height:100%;margin:0;font-family:Inter,system-ui,'Segoe UI',Roboto,'Helvetica Neue'; background:var(--dark); color:#07122a; -webkit-font-smoothing:antialiased;}
+  a{color:inherit}
+  .fs{ width:100%; height:100vh; position:relative; overflow:hidden; display:flex; align-items:center; justify-content:center; }
+  .overlay{position:absolute;inset:0; background: linear-gradient(180deg, rgba(2,6,23,0.12), rgba(2,6,23,0.5)); pointer-events:none; z-index:0;}
+
+  /* glass card */
+  .card { background:var(--card-bg); border-radius:14px; padding:22px; width:100%; max-width:640px; text-align:left; color:#071129; box-shadow:0 12px 36px rgba(2,6,23,0.18); z-index:50; position:relative; }
+  .logo { font-weight:800; color:var(--accent); font-size:26px; letter-spacing:-0.6px; display:flex; align-items:center; gap:8px; justify-content:flex-start; }
+  .brand-mark{ width:52px; height:52px; border-radius:12px; display:flex; align-items:center; justify-content:center; color:white; background:linear-gradient(135deg,var(--accent),var(--accent-2)); font-weight:800; font-size:20px; box-shadow:0 10px 28px rgba(14,165,233,0.18); }
+
+  input[type="text"], input[type="number"], input[type="file"], input[type="date"], input[type="password"], input[type="email"], select, textarea{
+    width:100%; padding:11px 12px; border-radius:10px; border:1px solid rgba(11,20,30,0.06); margin-top:10px; outline:none; font-size:15px; background:white;
+  }
+  button { cursor:pointer; border:0; padding:10px 14px; border-radius:10px; font-weight:700; }
+  .btn-primary { background: linear-gradient(90deg,var(--accent), var(--accent-2)); color:white; box-shadow:0 10px 28px rgba(37,99,235,0.12); }
+  .btn-ghost { background:transparent; color:var(--muted); border:1px solid rgba(11,20,30,0.06); padding:9px 12px; border-radius:10px; }
+
+  /* header & layout */
+  header.app-header{ height:72px; display:flex; align-items:center; justify-content:space-between; padding:12px 28px; background:linear-gradient(90deg,#05122f,#051a3a); color:white; box-shadow:0 10px 36px rgba(2,6,23,0.18); position:relative; z-index:30; }
+  .app-shell{ display:flex; height:calc(100vh - 72px); position:relative; z-index:10; }
+  aside.sidebar{ width:260px; background:linear-gradient(180deg,#031029,#07122a); color:white; padding:22px; display:flex; flex-direction:column; gap:12px; z-index:30; }
+  main.content{ flex:1; overflow:auto; padding:26px; position:relative; z-index:5; }
+
+  /* pages container */
+  .page { position:relative; min-height:calc(100vh - 72px - 52px); padding-bottom:60px; }
+  .page .card-lg{ border-radius:12px; padding:18px; background:linear-gradient(180deg, rgba(255,255,255,0.98), rgba(255,255,255,0.96)); box-shadow:0 12px 30px rgba(2,6,23,0.06); }
+
+  /* small helper */
+  .small{ color:var(--muted); font-size:13px; }
+  .muted{ color:var(--muted); font-size:13px; }
+
+  /* ------------------ Animated backgrounds per page ------------------ */
+  .anim-bg{ position:absolute; inset:0; z-index:0; pointer-events:none; overflow:hidden; }
+
+  /* LOGIN/EMAIL: rupee & coins floating (same as original style) */
+  .bg-login { background: linear-gradient(180deg,#081028,#07122a); }
+  .bg-login .coin { position:absolute; width:48px; height:48px; border-radius:50%; background:linear-gradient(90deg,#fbbf24,#f97316); display:flex; align-items:center; justify-content:center; color:#082032; font-weight:800; box-shadow:0 8px 18px rgba(2,6,23,0.18); transform:translate3d(0,0,0); animation: floatCoin 6s linear infinite; }
+  .bg-login .coin:nth-child(1){ left:8%; top:30%; animation-delay:0s; animation-duration:7s; transform-origin:center; }
+  .bg-login .coin:nth-child(2){ left:22%; top:70%; animation-delay:1.4s; animation-duration:8s; }
+  .bg-login .coin:nth-child(3){ right:16%; top:24%; animation-delay:0.9s; animation-duration:6s; }
+  .bg-login .coin .rupee{ font-size:18px; transform:translateY(-2px); }
+  @keyframes floatCoin{
+    0%{ transform: translateY(0) rotateZ(0) scale(1) }
+    25%{ transform: translateY(-24px) rotateZ(18deg) scale(1.05) }
+    50%{ transform: translateY(0) rotateZ(36deg) scale(1) }
+    75%{ transform: translateY(20px) rotateZ(-18deg) scale(.98) }
+    100%{ transform: translateY(0) rotateZ(0) scale(1) }
+  }
+
+  /* PROFILE SETUP: subtle glowing circle + floating card */
+  .bg-setup{ background: linear-gradient(180deg,#061231,#02172a); }
+  .bg-setup .glow { position:absolute; width:420px; height:420px; border-radius:50%; right:6%; top:6%; background: radial-gradient(circle at 30% 30%, rgba(37,99,235,0.16), transparent 30%), radial-gradient(circle at 70% 70%, rgba(14,165,233,0.1), transparent 30%); filter: blur(36px); transform:rotate(12deg); opacity:0.95; }
+  .bg-setup .float-card{ position:absolute; left:8%; top:18%; width:220px; height:140px; border-radius:18px; background:linear-gradient(135deg,#a78bfa,#60a5fa); box-shadow:0 18px 36px rgba(2,6,23,0.18); display:flex; align-items:center; justify-content:center; color:white; font-weight:800; animation: floatCard 6s ease-in-out infinite; }
+  @keyframes floatCard{ 0%{ transform:translateY(0) rotate(-4deg) } 50%{ transform:translateY(-12px) rotate(3deg) } 100%{ transform:translateY(0) rotate(-4deg) } }
+
+  /* WELCOME: piggy bank and coins bouncing (original) */
+  .bg-welcome{ background: linear-gradient(180deg,#06132b,#021026); }
+  .bg-welcome .pig { position:absolute; left:12%; bottom:6%; width:220px; height:140px; border-radius:28px; background:linear-gradient(135deg,#fda4af,#fb7185); box-shadow:0 18px 40px rgba(2,6,23,0.18); transform-origin:center; animation: pigBounce 3.6s ease-in-out infinite; display:flex; align-items:center; justify-content:center; color:white; font-weight:800; font-size:42px; }
+  .bg-welcome .coinDrop { position:absolute; width:42px; height:42px; border-radius:50%; background:linear-gradient(90deg,#fde68a,#f59e0b); right:20%; top:8%; animation: coinDrop 2s linear infinite; box-shadow:0 8px 18px rgba(2,6,23,0.16); }
+  .bg-welcome .coinDrop:nth-child(2){ right:30%; animation-delay:.6s; animation-duration:2.6s; }
+  @keyframes pigBounce { 0%{ transform:translateY(0) } 50%{ transform:translateY(-14px) } 100%{ transform:translateY(0) } }
+  @keyframes coinDrop { 0%{ transform: translateY(-30px) scale(.8) } 50%{ transform: translateY(40px) scale(1.05) } 100%{ transform: translateY(0) scale(1) } }
+
+  /* DASHBOARD & other backgrounds kept below... (original CSS reused) */
+
+  /* PROFILE: floating credit cards */
+  .bg-profile{ background: linear-gradient(180deg,#071026,#041022); }
+  .bg-profile .cardFloat{ position:absolute; width:220px; height:140px; right:12%; top:16%; border-radius:14px; background:linear-gradient(135deg,#a78bfa,#60a5fa); box-shadow:0 18px 36px rgba(2,6,23,0.18); transform-origin:center; animation: floatCard 5s ease-in-out infinite; display:flex; align-items:center; justify-content:center; color:white; font-weight:800; }
+  @keyframes floatCard{ 0%{ transform:translateY(0) rotate(-4deg) } 50%{ transform:translateY(-14px) rotate(4deg) } 100%{ transform:translateY(0) rotate(-4deg) } }
+
+  /* ensure body content appears above bg */
+  .card, header, aside, main { position: relative; z-index: 50; }
+
+  /* Responsive tweaks */
+  @media (max-width:1000px){
+    aside.sidebar{ width:78px; padding:12px; }
+    .logo{ display:none; }
+    .card { max-width:92%; }
+  }
+
+  /* Shared tiny styles for progress reused */
+  .progress { height:12px; background:rgba(2,6,23,0.06); border-radius:10px; overflow:hidden; }
+  .progress > i { display:block; height:100%; width:0%; background:linear-gradient(90deg,#34d399,#60a5fa); transition: width .8s cubic-bezier(.2,.9,.2,1); }
+  .tx{ display:flex; justify-content:space-between; padding:10px; border-radius:10px; background:rgba(2,6,23,0.03); margin-bottom:8px; align-items:center; }
+  .card-lg h4{ margin:0 }
+</style>
+</head>
+<body>
+
+<!-- PAGE A: EMAIL + PASSWORD (full screen) -->
+<div id="emailPage" class="fs bg-login" style="display:none;">
+  <div class="anim-bg">
+    <div class="coin"><span class="rupee">₹</span></div>
+    <div class="coin" style="left:22%; top:68%; width:64px;height:64px"><span class="rupee">₹</span></div>
+    <div class="coin" style="right:8%; top:22%; width:56px;height:56px"><span class="rupee">₹</span></div>
+  </div>
+  <div class="overlay"></div>
+
+  <div class="card" role="dialog" aria-labelledby="email-title" style="max-width:520px;">
+    <div style="display:flex; gap:12px; align-items:center; margin-bottom:8px;">
+      <div class="brand-mark">FS</div>
+      <div>
+        <div id="email-title" class="logo">FinSight</div>
+        <div class="small muted">Sign in to continue</div>
+      </div>
+    </div>
+
+    <label class="muted">Email</label>
+    <input id="emailInput" type="email" placeholder="you@domain.com" autocomplete="email" />
+
+    <label class="muted" style="margin-top:10px">Password</label>
+    <div style="display:flex;align-items:center;gap:8px">
+      <input id="emailPassword" type="password" placeholder="Enter your password" />
+      <div class="pw-toggle" id="pwToggleEmail" style="cursor:pointer;color:var(--muted)">Show</div>
+    </div>
+
+    <div style="display:flex;gap:10px;align-items:center;margin-top:12px;">
+      <button id="btnEmailNext" class="btn-primary" onclick="goToProfilePage()">Next</button>
+      <button class="btn-ghost" onclick="guestContinue()">Continue as guest</button>
+    </div>
+
+    <div class="small muted" style="margin-top:12px">Don't have an account? Proceed — data is stored locally for demo.</div>
+  </div>
+</div>
+
+<!-- PAGE B: PROFILE SETUP (full screen) -->
+<div id="profilePage" class="fs bg-setup" style="display:none;">
+  <div class="anim-bg">
+    <div class="glow"></div>
+    <div class="float-card">💳</div>
+  </div>
+  <div class="overlay"></div>
+
+  <div class="card" role="dialog" aria-labelledby="profile-title" style="max-width:640px;">
+    <div style="display:flex; gap:12px; align-items:center; margin-bottom:8px;">
+      <div class="brand-mark">FS</div>
+      <div>
+        <div id="profile-title" class="logo">FinSight</div>
+        <div class="small muted">Set your profile</div>
+      </div>
+    </div>
+
+    <label class="muted">Full name</label>
+    <input id="setupName" type="text" placeholder="Your name" autocomplete="name" />
+
+    <label class="muted" style="margin-top:10px">Upload profile picture</label>
+    <div style="display:flex; gap:12px; align-items:center;">
+      <label class="btn-ghost" style="padding:8px 10px;">
+        Choose image
+        <input id="setupPic" type="file" accept="image/*" style="display:none" />
+      </label>
+      <img id="setupPreview" src="" alt="preview" style="width:64px;height:64px;border-radius:999px;object-fit:cover;display:none;border:2px solid rgba(0,0,0,0.06)"/>
+    </div>
+
+    <div style="display:flex;gap:12px;margin-top:14px;">
+      <button class="btn-primary" onclick="completeSetup()">Continue</button>
+      <button class="btn-ghost" onclick="backToEmail()">Back</button>
+    </div>
+
+    <div class="small muted" style="margin-top:12px">You can change this later in Profile settings.</div>
+  </div>
+</div>
+
+<!-- WELCOME (unchanged, full-screen) -->
+<div id="welcomePage" class="fs bg-welcome" style="display:none;">
+  <div class="anim-bg">
+    <div class="pig">🐷</div>
+    <div class="coinDrop"></div>
+    <div class="coinDrop" style="right:28%; top:14%;"></div>
+  </div>
+  <div class="overlay"></div>
+
+  <div class="card" style="max-width:920px;">
+    <div style="display:flex; gap:22px; align-items:center;">
+      <img id="welcomePic" src="" alt="profile" style="width:140px;height:140px;border-radius:999px;object-fit:cover;box-shadow:0 12px 30px rgba(2,6,23,0.12)">
+      <div style="flex:1;">
+        <div id="welcomeName" style="font-size:22px;font-weight:800;color:#07122a"></div>
+        <div class="small muted" style="margin-top:6px">Ready to make money a little more fun?</div>
+        <div style="margin-top:12px;display:flex;gap:10px">
+          <button class="btn-primary" onclick="enterApp()">Open Dashboard</button>
+          <button class="btn-ghost" onclick="editProfileBeforeEnter()">Edit profile</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- APP (full original dashboard restored) -->
+<div id="app" style="display:none;">
+  <header class="app-header">
+    <div style="display:flex; gap:12px; align-items:center;">
+      <div class="logo" style="color:white">FinSight</div>
+      <div class="small muted" style="color:rgba(255,255,255,0.8)">Playful personal finance</div>
+    </div>
+    <div style="display:flex;gap:12px;align-items:center">
+      <div style="text-align:right;color:rgba(255,255,255,0.95)"><div id="topName" style="font-weight:800"></div><div style="font-size:12px;color:rgba(255,255,255,0.72)">Monthly target: <span id="topTarget">₹0</span></div></div>
+      <img id="topPic" src="" alt="pf" style="width:44px;height:44px;border-radius:999px;object-fit:cover;border:2px solid rgba(255,255,255,0.12)"/>
+    </div>
+  </header>
+
+  <div class="app-shell">
+    <aside class="sidebar" role="navigation">
+      <div style="display:flex; gap:12px; align-items:center; margin-bottom:8px;">
+        <img id="sidePic" src="" style="width:56px;height:56px;border-radius:999px;object-fit:cover"/>
+        <div style="flex:1">
+          <div id="sideE-Mail" style="font-weight:800;color:white"></div>
+          <div style="font-size:12px;color:rgba(255,255,255,0.6)">Local member</div>
+        </div>
+      </div>
+
+      <button class="nav-btn active" data-target="pageDashboard" onclick="navTo(event)"><span style="font-size:18px">🏠</span><span style="margin-left:8px">Dashboard</span></button>
+      <button class="nav-btn" data-target="pageAdd" onclick="navTo(event)"><span style="font-size:18px">➕</span><span style="margin-left:8px">Add Expense</span></button>
+      <button class="nav-btn" data-target="pageGraphs" onclick="navTo(event)"><span style="font-size:18px">📈</span><span style="margin-left:8px">Graphs</span></button>
+      <button class="nav-btn" data-target="pageSuggestions" onclick="navTo(event)"><span style="font-size:18px">💡</span><span style="margin-left:8px">Suggestions</span></button>
+      <button class="nav-btn" data-target="pageSavings" onclick="navTo(event)"><span style="font-size:18px">💰</span><span style="margin-left:8px">Savings</span></button>
+      <button class="nav-btn" data-target="pageTx" onclick="navTo(event)"><span style="font-size:18px">🧾</span><span style="margin-left:8px">Transactions</span></button>
+      <button class="nav-btn" data-target="pageProfile" onclick="navTo(event)"><span style="font-size:18px">⚙</span><span style="margin-left:8px">Profile</span></button>
+
+      <div style="margin-top:auto; display:flex; gap:10px; flex-direction:column;">
+        <button class="btn-ghost" onclick="exportCSV()">Export CSV</button>
+        <button class="btn-ghost" onclick="clearAll()">Reset Data</button>
+        <button class="btn-primary" onclick="doLogout()">Logout</button>
+      </div>
+    </aside>
+
+    <main class="content">
+      <div style="max-width:1180px;margin:0 auto;position:relative; z-index:10;">
+
+        <!-- DASHBOARD -->
+        <section id="pageDashboard" class="page" style="display:block;">
+          <div class="anim-bg bg-dashboard">
+            <div class="bars" aria-hidden="true" style="position:absolute;">
+              <div class="bar"></div><div class="bar"></div><div class="bar"></div><div class="bar"></div><div class="bar"></div>
+            </div>
+          </div>
+
+          <div class="card card-lg" style="margin-top:6px;">
+            <div style="display:flex;justify-content:space-between;align-items:center">
+              <div>
+                <div class="small">Spent this month</div>
+                <div id="dashSpent" style="font-size:22px;font-weight:800;margin-top:6px">₹0</div>
+                <div class="small muted">Target: <span id="dashTarget">₹0</span></div>
+              </div>
+              <div style="text-align:right">
+                <div class="small">12-month avg</div>
+                <div id="dashAvg" style="font-weight:800;font-size:18px">₹0</div>
+              </div>
+            </div>
+            <div style="margin-top:14px">
+              <div class="small">Quick overview</div>
+              <div style="display:flex;gap:12px;margin-top:12px">
+                <div style="flex:1">
+                  <h4 style="margin:0">Recent transactions</h4>
+                  <div id="miniTx" style="margin-top:10px"></div>
+                </div>
+                <div style="flex:1">
+                  <h4 style="margin:0">Savings glimpse</h4>
+                  <div id="miniSave" style="margin-top:10px"></div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ADD -->
+        <section id="pageAdd" class="page" style="display:none;">
+          <div class="anim-bg bg-add">
+            <div class="bill">₹100</div>
+            <div class="bill" style="left:70%; top:30%">₹500</div>
+            <div class="bill" style="left:22%; top:56%">₹50</div>
+          </div>
+
+          <div class="card" style="margin-top:12px;">
+            <h3>Add Expense</h3>
+            <form id="formAdd">
+              <label class="small">Amount (₹)</label>
+              <input id="fAmount" type="number" min="0" step="1" placeholder="e.g. 499" required />
+              <label class="small" style="margin-top:6px">Category</label>
+              <select id="fCategory">
+                <option>🍔 Food</option><option>💡 Bills</option><option>✈ Travel</option><option>🛍 Shopping</option><option>📌 Others</option><option>🏥 Health</option><option>🎓 Education</option><option>🏠 Rent</option>
+              </select>
+              <label class="small" style="margin-top:6px">Date</label>
+              <input id="fDate" type="date" />
+              <label class="small" style="margin-top:6px">Description</label>
+              <input id="fDesc" type="text" placeholder="Optional note" />
+              <div style="display:flex;gap:10px;align-items:center;margin-top:10px">
+                <label style="display:flex;gap:8px;align-items:center;">
+                  <input id="fRecurring" type="checkbox" /> <span class="small">Make recurring monthly</span>
+                </label>
+                <div style="margin-left:auto;display:flex;gap:8px">
+                  <button class="btn-primary" type="submit">Add</button>
+                  <button class="btn-ghost" type="button" onclick="fillQuick()">Quick ₹100 Food</button>
+                </div>
+              </div>
+            </form>
+          </div>
+        </section>
+
+        <!-- GRAPHS -->
+        <section id="pageGraphs" class="page" style="display:none;">
+          <div class="anim-bg bg-graphs">
+            <div class="dot"></div><div class="dot"></div><div class="dot"></div><div class="dot"></div><div class="dot"></div>
+          </div>
+
+          <div class="card" style="margin-top:8px;">
+            <div style="display:flex;gap:18px;flex-wrap:wrap">
+              <div style="flex:1;min-width:320px">
+                <h4>Monthly Spend (12 months)</h4>
+                <canvas id="chartSpend" height="150"></canvas>
+              </div>
+              <div style="width:320px">
+                <h4>Category Breakdown</h4>
+                <canvas id="chartCat" height="150"></canvas>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- SUGGESTIONS -->
+        <section id="pageSuggestions" class="page" style="display:none;">
+          <div class="anim-bg bg-suggestions">
+            <div class="bulb">💡 <div class="spark" style="left:12px;top:12px"></div></div>
+          </div>
+
+          <div class="card" style="margin-top:12px;">
+            <h3>Suggestions</h3>
+            <div id="suggestionsList"></div>
+          </div>
+        </section>
+
+        <!-- SAVINGS -->
+        <section id="pageSavings" class="page" style="display:none;">
+          <div class="anim-bg bg-savings">
+            <div class="jar">🏦</div>
+            <div class="coin-fall"></div>
+            <div class="coin-fall" style="right:22%; top:12%;"></div>
+          </div>
+
+          <div class="card" style="margin-top:12px;">
+            <h3>Monthly Savings</h3>
+            <div style="display:flex;gap:18px;flex-wrap:wrap">
+              <div style="flex:1;min-width:280px">
+                <div class="small">Savings goal</div>
+                <div style="display:flex;align-items:center;gap:12px;margin-top:6px">
+                  <input id="sGoal" type="number" placeholder="Goal amount (₹)" style="width:140px" />
+                  <button class="btn-primary" onclick="setSavingsGoal()">Set Goal</button>
+                </div>
+                <div style="margin-top:12px">
+                  <div class="small">Progress</div>
+                  <div class="progress" style="margin-top:8px"><i id="savingsProgress" style="width:0%"></i></div>
+                  <div class="small" style="margin-top:8px">Yearly total: ₹<span id="savingsYearTotal">0</span></div>
+                </div>
+              </div>
+              <div style="flex:1;min-width:300px">
+                <canvas id="chartSave" height="120"></canvas>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- TRANSACTIONS -->
+        <section id="pageTx" class="page" style="display:none;">
+          <div class="anim-bg bg-tx"></div>
+
+          <div class="card" style="margin-top:12px;">
+            <h3>Recent Transactions</h3>
+            <div style="display:flex;gap:12px;align-items:center;margin-bottom:12px">
+              <input id="txSearch" type="text" placeholder="Search (category, note, date, amount)" style="flex:1" />
+              <select id="txFilter" style="width:170px">
+                <option value="">Filter: All categories</option>
+                <option>🍔 Food</option><option>💡 Bills</option><option>✈ Travel</option><option>🛍 Shopping</option><option>📌 Others</option><option>🏥 Health</option><option>🎓 Education</option><option>🏠 Rent</option>
+              </select>
+            </div>
+            <div id="txList" style="max-height:360px;overflow:auto"></div>
+          </div>
+        </section>
+
+        <!-- PROFILE -->
+        <section id="pageProfile" class="page" style="display:none;">
+          <div class="anim-bg bg-profile">
+            <div class="cardFloat">💳</div>
+          </div>
+
+          <div class="card" style="margin-top:12px;">
+            <h3>Profile Settings</h3>
+            <div style="display:flex;gap:18px;align-items:center;">
+              <img id="profileBig" src="" style="width:96px;height:96px;border-radius:999px;object-fit:cover;border:3px solid rgba(0,0,0,0.05)"/>
+              <div style="flex:1;">
+                <label class="small">Name</label>
+                <input id="profileName" type="text" />
+                <label class="small" style="margin-top:8px">Monthly Target (₹)</label>
+                <input id="profileTarget" type="number" min="0"/>
+                <label class="small" style="margin-top:8px">Change Picture</label>
+                <input id="profilePicFile" type="file" accept="image/*" />
+                <div style="margin-top:10px; display:flex; gap:10px;">
+                  <button class="btn-primary" onclick="saveProfile()">Save</button>
+                  <button class="btn-ghost" onclick="resetProfile()">Reset</button>
+                </div>
+              </div>
+            </div>
+            <div style="margin-top:12px" class="small">Profile and data are stored locally in your browser.</div>
+          </div>
+        </section>
+
+      </div>
+    </main>
+  </div>
+</div>
+
+<!-- tiny extra css to style some of the two-step pages small bits -->
+<style>
+  .pw-toggle{ font-weight:700; font-size:13px; opacity:0.92; }
+</style>
+
+<script>
+/* ================= STORAGE KEYS ================= */
+const STORAGE_KEY = 'finsight_v5_data';
+const PROFILE_KEY = 'finsight_v5_profile';
+const PW_KEY = 'finsight_v5_pw';
+
+/* helpers */
+const $ = id => document.getElementById(id);
+function loadData(){ const raw = localStorage.getItem(STORAGE_KEY); return raw ? JSON.parse(raw) : { target: 20000, expenses: [], savings: [], recurring: [], savingsGoal:0 }; }
+function saveData(d){ localStorage.setItem(STORAGE_KEY, JSON.stringify(d)); }
+function loadProfile(){ const raw = localStorage.getItem(PROFILE_KEY); return raw ? JSON.parse(raw) : { name:'', pic:'', created: Date.now() }; }
+function saveProfileToStorage(p){ localStorage.setItem(PROFILE_KEY, JSON.stringify(p)); }
+
+/* initial state */
+let data = loadData();
+let profile = loadProfile();
+let chartSpend, chartCat, chartSave;
+
+/* ---------- EMAIL PAGE behaviours ---------- */
+$('pwToggleEmail')?.addEventListener('click', ()=> {
+  const pw = $('emailPassword');
+  const is = pw.type === 'password';
+  pw.type = is ? 'text' : 'password';
+  $('pwToggleEmail').textContent = is ? 'Hide' : 'Show';
+});
+
+/* Continue as guest (create a guest profile and go to welcome) */
+function guestContinue(){
+  profile = { name: 'Guest', pic: '' , created: Date.now() };
+  saveProfileToStorage(profile);
+  localStorage.removeItem(PW_KEY);
+  showWelcome();
+}
+
+/* Next from email -> profile page */
+function goToProfilePage(){
+  const email = $('emailInput').value.trim();
+  const pw = $('emailPassword').value || '';
+  if(!email){ alert('Please enter your email'); return; }
+  if(!pw){ alert('Please enter your password'); return; }
+  localStorage.setItem(PW_KEY, pw);
+  // store email in sidebar later
+  localStorage.setItem('finsight_email', email);
+  // show profile setup
+  $('emailPage').style.display = 'none';
+  $('profilePage').style.display = 'flex';
+}
+
+/* ---------- PROFILE PAGE behaviours ---------- */
+$('setupPic').addEventListener('change', e=>{
+  const file = e.target.files[0];
+  if(!file) { $('setupPreview').style.display='none'; $('setupPreview').src=''; return; }
+  const r = new FileReader();
+  r.onload = ev => {
+    $('setupPreview').src = ev.target.result;
+    $('setupPreview').style.display = 'inline-block';
+  };
+  r.readAsDataURL(file);
+});
+
+function backToEmail(){
+  $('profilePage').style.display = 'none';
+  $('emailPage').style.display = 'flex';
+}
+
+/* complete setup: save profile and go to welcome */
+function completeSetup(){
+  const name = $('setupName').value.trim();
+  if(!name){ alert('Please enter your name'); return; }
+  const file = $('setupPic').files[0];
+  if(file){
+    const r = new FileReader();
+    r.onload = ev => { profile = { name, pic: ev.target.result, created: Date.now() }; saveProfileToStorage(profile); showWelcome(); };
+    r.readAsDataURL(file);
+  } else {
+    profile = { name, pic: profile.pic || '', created: Date.now() };
+    saveProfileToStorage(profile);
+    showWelcome();
+  }
+}
+
+/* ---------- WELCOME / ENTER ---------- */
+function showWelcome(){
+  $('emailPage').style.display = 'none';
+  $('profilePage').style.display = 'none';
+  $('welcomePage').style.display = 'flex';
+  profile = loadProfile();
+  $('welcomeName').textContent = `Welcome, ${profile.name || 'Friend'}!`;
+  $('welcomePic').src = profile.pic || 'data:image/svg+xml;utf8,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="300" height="300"><rect fill="#e6eef9" width="100%" height="100%"/><text x="50%" y="50%" font-size="48" text-anchor="middle" alignment-baseline="middle" fill="#0b1220">FS</text></svg>');
+}
+
+function editProfileBeforeEnter(){ $('welcomePage').style.display='none'; enterApp(); navToById('pageProfile'); }
+
+/* Enter app: show dashboard and load profile data */
+function enterApp(){
+  $('welcomePage').style.display = 'none';
+  $('emailPage').style.display = 'none';
+  $('profilePage').style.display = 'none';
+  $('app').style.display = 'block';
+  profile = loadProfile();
+  if(!profile.name) profile.name = 'User';
+  $('topName').textContent = profile.name;
+  $('sideE-Mail').textContent = localStorage.getItem('finsight_email') || '';
+  $('topPic').src = profile.pic || '';
+  $('sidePic').src = profile.pic || '';
+  $('profileBig').src = profile.pic || '';
+  $('profileName').value = profile.name || '';
+  $('profileTarget').value = data.target || 20000;
+  renderAll();
+  navToById('pageDashboard');
+}
+
+/* ---------- NAV helpers (unchanged) ---------- */
+function navTo(e){ const btn = e.currentTarget; document.querySelectorAll('.nav-btn').forEach(n=>n.classList.remove('active')); btn.classList.add('active'); showPageById(btn.dataset.target); setPageBgClass(btn.dataset.target); }
+function navToById(id){ document.querySelectorAll('.nav-btn').forEach(n=>n.classList.remove('active')); const btn = Array.from(document.querySelectorAll('.nav-btn')).find(b=>b.dataset.target===id); if(btn) btn.classList.add('active'); showPageById(id); setPageBgClass(id); }
+function showPageById(id){
+  document.querySelectorAll('section.page').forEach(p=>p.style.display='none');
+  const el = $(id); if(!el) return; el.style.display='block';
+}
+function setPageBgClass(pageId){
+  const pages = ['pageDashboard','pageAdd','pageGraphs','pageSuggestions','pageSavings','pageTx','pageProfile'];
+  document.body.className = ''; // clear previous
+  switch(pageId){
+    case 'pageDashboard': document.body.classList.add('bg-dashboard'); break;
+    case 'pageAdd': document.body.classList.add('bg-add'); break;
+    case 'pageGraphs': document.body.classList.add('bg-graphs'); break;
+    case 'pageSuggestions': document.body.classList.add('bg-suggestions'); break;
+    case 'pageSavings': document.body.classList.add('bg-savings'); break;
+    case 'pageTx': document.body.classList.add('bg-tx'); break;
+    case 'pageProfile': document.body.classList.add('bg-profile'); break;
+    default: document.body.classList.add('bg-dashboard');
+  }
+}
+
+/* ---------- Add expense ---------- */
+$('formAdd')?.addEventListener('submit', e=>{
+  e.preventDefault();
+  const amt = Number($('fAmount').value) || 0;
+  const cat = $('fCategory').value;
+  const date = $('fDate').value || new Date().toISOString().slice(0,10);
+  const desc = $('fDesc').value || '';
+  const recurring = $('fRecurring').checked || false;
+  if(amt <= 0){ alert('Amount must be > 0'); return; }
+  const tx = { id: Date.now(), amount: amt, category: cat, date, desc, recurring };
+  data.expenses.unshift(tx);
+  if(recurring) data.recurring.push(tx);
+  saveData(data);
+  $('formAdd').reset();
+  renderAll();
+  const b = document.createElement('div'); b.textContent = 'Added ✓'; b.style.position='fixed'; b.style.right='18px'; b.style.bottom='18px'; b.style.background='linear-gradient(90deg,#34d399,#60a5fa)'; b.style.color='white'; b.style.padding='10px 14px'; b.style.borderRadius='10px'; document.body.appendChild(b); setTimeout(()=>b.remove(),1400);
+});
+function fillQuick(){ $('fAmount').value=100; $('fCategory').value='🍔 Food'; $('fDate').value=new Date().toISOString().slice(0,10); $('fDesc').value='Quick add'; }
+
+/* ---------- profile picture change from profile page ---------- */
+$('profilePicFile')?.addEventListener('change', e=>{
+  const f = e.target.files[0]; if(!f) return;
+  const r = new FileReader(); r.onload = ev => { $('profileBig').src = ev.target.result; $('topPic').src = ev.target.result; $('sidePic').src = ev.target.result; profile.pic = ev.target.result; saveProfileToStorage(profile); }; r.readAsDataURL(f);
+});
+function saveProfile(){
+  const name = $('profileName').value.trim(); const target = Number($('profileTarget').value) || data.target;
+  if(name) profile.name = name; data.target = target;
+  saveProfileToStorage(profile); saveData(data);
+  $('topName').textContent = profile.name; $('sideE-Mail').textContent = localStorage.getItem('finsight_email') || ''; $('topTarget').textContent = `₹${data.target}`;
+  alert('Profile updated ✔'); renderAll();
+}
+function resetProfile(){ if(!confirm('Reset profile picture?')) return; profile.pic=''; saveProfileToStorage(profile); $('profileBig').src=''; $('topPic').src=''; $('sidePic').src=''; alert('Profile reset'); }
+
+/* ---------- export/reset/logout ---------- */
+function exportCSV(){
+  const rows=[['id','date','category','desc','amount']];
+  data.expenses.forEach(e=>rows.push([e.id,e.date,`"${e.category}"`,`"${(e.desc||'').replace(/"/g,'""')}"`,e.amount]));
+  const csv = rows.map(r=>r.join(',')).join('\n');
+  const blob=new Blob([csv],{type:'text/csv'}); const url=URL.createObjectURL(blob); const a=document.createElement('a'); a.href=url; a.download='finsight_expenses.csv'; a.click(); URL.revokeObjectURL(url);
+}
+function clearAll(){ if(!confirm('Clear all saved data (expenses, profile)?')) return; localStorage.removeItem(STORAGE_KEY); localStorage.removeItem(PROFILE_KEY); localStorage.removeItem(PW_KEY); location.reload(); }
+function doLogout(){ document.getElementById('app').style.display='none'; document.getElementById('emailPage').style.display='flex'; }
+
+/* ---------- search & filter ---------- */
+$('txSearch')?.addEventListener('input', renderTxList);
+$('txFilter')?.addEventListener('change', renderTxList);
+
+/* ---------- savings ---------- */
+function setSavingsGoal(){
+  const g = Number($('sGoal').value) || 0;
+  if(g <= 0) { alert('Enter a positive savings goal'); return; }
+  data.savingsGoal = g; saveData(data); renderAll(); alert('Savings goal set ✔');
+}
+
+/* ---------- rendering and charts (original logic) ---------- */
+function createGradient(ctx, c1, c2){ const g=ctx.createLinearGradient(0,0,0,300); g.addColorStop(0,c1); g.addColorStop(1,c2); return g; }
+
+function renderAll(){
+  data = loadData(); profile = loadProfile();
+
+  // header/side
+  $('topName').textContent = profile.name || 'User';
+  $('sideE-Mail').textContent = localStorage.getItem('finsight_email') || '';
+  $('topPic').src = profile.pic || '';
+  $('sidePic').src = profile.pic || '';
+  $('profileBig').src = profile.pic || '';
+  $('welcomePic').src = profile.pic || '';
+  $('welcomeName').textContent = `Welcome, ${profile.name || 'Friend'}!`;
+
+  // monthly totals last 12 months
+  const monthlyTotals = {};
+  data.expenses.forEach(tx => { const d = new Date(tx.date); const key = `${d.getFullYear()}-${d.getMonth()+1}`; monthlyTotals[key] = (monthlyTotals[key]||0) + Number(tx.amount || 0); });
+
+  const labels = []; const amounts = []; const months = [];
+  for(let i=11;i>=0;i--){ const d=new Date(); d.setMonth(d.getMonth()-i); const label = d.toLocaleString(undefined,{month:'short'}); const key = `${d.getFullYear()}-${d.getMonth()+1}`; labels.push(label); months.push(key); amounts.push(monthlyTotals[key]||0); }
+
+  const now=new Date(); const curKey = `${now.getFullYear()}-${now.getMonth()+1}`; const spentThisMonth = monthlyTotals[curKey]||0;
+  $('dashSpent').textContent = `₹${spentThisMonth}`; $('dashTarget').textContent = `₹${data.target}`; $('dashRemaining') && ($('dashRemaining').textContent = `₹${Math.max(0, data.target-spentThisMonth)}`);
+  $('dashAvg').textContent = `₹${Math.round(amounts.reduce((a,b)=>a+b,0)/12)}`;
+
+  // progress
+  const pct = data.target ? Math.min(100, Math.round((spentThisMonth/data.target)*100)) : 0;
+  const sp = $('spendProgress'); if(sp) sp.style.width = pct + '%';
+
+  // mini lists
+  const txThisMonth = data.expenses.filter(tx=>{ const d = new Date(tx.date); return d.getFullYear()===now.getFullYear() && d.getMonth()===now.getMonth(); });
+  $('miniTx').innerHTML = txThisMonth.slice(0,5).map(t=>`<div class="tx"><div><strong>${t.category}</strong><div class="small">${t.desc||''}</div></div><div style="text-align:right">₹${t.amount}<div class="small">${t.date}</div></div></div>`).join('') || '<div class="small">No transactions</div>';
+  $('miniSave').innerHTML = `<div class="small">Saved this month: ₹${Math.max(0,data.target-spentThisMonth)}</div>`;
+
+  // alerts (simple)
+  const alertZone = document.getElementById('alertZone');
+  if(alertZone) alertZone.innerHTML = '';
+  if(spentThisMonth >= data.target){ if(alertZone) alertZone.innerHTML += `<div class="card" style="background:linear-gradient(90deg,#ffe6e6,#fff4f4)"><strong>⚠ You exceeded your monthly target.</strong></div>`; }
+  else if(spentThisMonth >= 0.8*data.target){ if(alertZone) alertZone.innerHTML += `<div class="card"><strong>⚠ You're approaching your monthly target (80%+)</strong></div>`; }
+
+  // suggestions
+  $('suggestionsList').innerHTML = '';
+  $('suggestionsList').innerHTML += `<div style="margin-bottom:10px;" class="card"><div class="small">12-month avg is ₹${Math.round(amounts.reduce((a,b)=>a+b,0)/12)} — consider trimming small subscription costs.</div></div>`;
+  if(spentThisMonth>0) $('suggestionsList').innerHTML += `<div class="card"><div class="small">Top spend this month: ₹${spentThisMonth}. Consider reviewing Shopping & Travel.</div></div>`;
+
+  // tx list
+  renderTxList();
+
+  // savings array
+  const saveArray = months.map(k => { const amt = monthlyTotals[k] || 0; return { month:k, saved: Math.max(0, data.target - amt) }; });
+  data.savings = saveArray; saveData(data);
+  $('savingsYearTotal').textContent = saveArray.reduce((a,b)=>a+b.saved,0);
+
+  // savings progress toward goal
+  const goal = data.savingsGoal || 0;
+  const yearTotal = saveArray.reduce((a,b)=>a+b.saved,0);
+  const goalPct = goal ? Math.min(100, Math.round((yearTotal/goal)*100)) : 0;
+  $('savingsProgress').style.width = goal ? goalPct + '%' : '0%';
+
+  // charts
+  const ctxS = document.getElementById('chartSpend') && document.getElementById('chartSpend').getContext('2d'); if(ctxS){ if(chartSpend) chartSpend.destroy(); chartSpend = new Chart(ctxS,{type:'line',data:{labels, datasets:[{label:'Spend', data:amounts, fill:true, backgroundColor:createGradient(ctxS,'rgba(37,99,235,0.14)','rgba(59,130,246,0.04)'), borderColor:'#2563eb', tension:0.32, pointRadius:4 }]}, options:{ responsive:true, plugins:{legend:{display:false}}, scales:{y:{beginAtZero:true}}}}); }
+
+  const txThisMonthAgg = {}; txThisMonth.forEach(t=> txThisMonthAgg[t.category] = (txThisMonthAgg[t.category]||0) + Number(t.amount));
+  const ctxC = document.getElementById('chartCat') && document.getElementById('chartCat').getContext('2d'); if(ctxC){ if(chartCat) chartCat.destroy(); chartCat = new Chart(ctxC, { type:'pie', data:{ labels:Object.keys(txThisMonthAgg), datasets:[{ data:Object.values(txThisMonthAgg), backgroundColor:['#60a5fa','#34d399','#fbbf24','#f472b6','#a78bfa','#60a5fa','#f97316'] }]} , options:{ responsive:true, plugins:{legend:{position:'bottom'}}}}); }
+
+  const ctxSv = document.getElementById('chartSave') && document.getElementById('chartSave').getContext('2d'); if(ctxSv){ if(chartSave) chartSave.destroy(); chartSave = new Chart(ctxSv,{type:'bar', data:{ labels:labels, datasets:[{ label:'Saved', data:saveArray.map(s=>s.saved), backgroundColor:'#34d399' }]}, options:{ responsive:true, plugins:{legend:{display:false}}, scales:{y:{beginAtZero:true}}}}); }
+
+  $('topTarget').textContent = `₹${data.target}`;
+}
+
+/* tx list with search & filter */
+function renderTxList(){
+  data = loadData();
+  const q = $('txSearch').value.trim().toLowerCase();
+  const f = $('txFilter').value;
+  const sorted = data.expenses.slice().sort((a,b)=>b.id - a.id);
+  const filtered = sorted.filter(t => {
+    if(f && t.category !== f) return false;
+    if(!q) return true;
+    return (String(t.amount).includes(q) || (t.desc||'').toLowerCase().includes(q) || t.category.toLowerCase().includes(q) || t.date.includes(q));
+  });
+  $('txList').innerHTML = filtered.slice(0,200).map(t=>`<div class="tx"><div><strong>${t.category}</strong><small>${t.desc || ''} • ${t.date}${t.recurring ? ' • recurring' : ''}</small></div><div style="text-align:right"><div style="font-weight:800">₹${t.amount}</div><div class="small"><button onclick="deleteTx(${t.id})" class="btn-ghost" style="margin-top:6px">Delete</button></div></div></div>`).join('') || '<div class="small">No transactions</div>';
+}
+function deleteTx(id){ if(!confirm('Delete this transaction?')) return; data.expenses = data.expenses.filter(x=>x.id!==id); data.recurring = data.recurring.filter(x=>x.id!==id); saveData(data); renderAll(); }
+
+/* init defaults */
+$('fDate') && ($('fDate').value = new Date().toISOString().slice(0,10));
+
+/* auto welcome if profile exists */
+(function init(){
+  // if a profile exists (has name) show welcome, otherwise show email page
+  if(profile && profile.name){
+    // show welcome (but we keep email page hidden)
+    showWelcome();
+  } else {
+    // show email page as first step
+    $('emailPage').style.display = 'flex';
+  }
+})();
+
+/* ensure body initial bg */
+document.body.classList.add('bg-dashboard');
+</script>
+
+</body>
+</html>
